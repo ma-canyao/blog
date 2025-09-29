@@ -1,7 +1,16 @@
 import React from 'react';
 import CanvasAnimation from './CanvasAnimation';
+import LogoLoop from './LogoLoop';
+import { SiReact, SiNextdotjs, SiTypescript, SiTailwindcss } from 'react-icons/si';
 
 const HeroSection = ({ currentFrame, onImagesLoaded }) => {
+  const techLogos = [
+    { node: <SiReact />, title: "React", href: "https://react.dev" },
+    { node: <SiNextdotjs />, title: "Next.js", href: "https://nextjs.org" },
+    { node: <SiTypescript />, title: "TypeScript", href: "https://www.typescriptlang.org" },
+    { node: <SiTailwindcss />, title: "Tailwind CSS", href: "https://tailwindcss.com" },
+  ];
+
   return (
     <section className="hero">
       <CanvasAnimation currentFrame={currentFrame} onImagesLoaded={onImagesLoaded} />
@@ -9,32 +18,19 @@ const HeroSection = ({ currentFrame, onImagesLoaded }) => {
         <div className="header">
           <h1>0ne unified workspace to build, test, and ship AI faster</h1>
           <p>Trusted by</p>
-          <div className="client-logos">
-            <div className="client-logo">
-              <img 
-                src="https://ae-pic-a1.aliexpress-media.com/kf/Sb900db0ad7604a83b297a51d9222905bm/624x160.png"
-                alt="Client 1" 
+            <div className="client-logos">
+              <LogoLoop
+                logos={techLogos}
+                speed={120}
+                direction="left"
+                logoHeight={40}
+                gap={30}
+                pauseOnHover
+                scaleOnHover
+                fadeOut={false}
+                ariaLabel="Technology partners"
               />
             </div>
-            <div className="client-logo">
-              <img 
-                src="https://kingkey.com.cn/img/logo.jpg" 
-                alt="Client 2" 
-              />
-            </div>
-            <div className="client-logo">
-              <img 
-                src="https://www.kaisagroup.com/touch/images/logo.png" 
-                alt="Client 3" 
-              />
-            </div>
-            <div className="client-logo">
-              <img 
-                src="https://p4.lefile.cn/fes/cms/2021/09/24/skz7mq0zavm0hd8xfaq0nrofxcwje3959207.png"
-                alt="Client 4" 
-              />
-            </div>
-          </div>
         </div>
       </div>
       <div className="hero-img-container">
