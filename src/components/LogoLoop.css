@@ -7,8 +7,8 @@
   outline: none;
   background: transparent;
 
-  --logoloop-gap: 32px;
-  --logoloop-logoHeight: 28px;
+  --logoloop-gap: 30px;
+  --logoloop-logoHeight: 45px;
   --logoloop-fadeColorAuto: transparent;
 }
 
@@ -17,8 +17,8 @@
 }
 
 .logoloop--scale-hover {
-  padding-top: calc(var(--logoloop-logoHeight) * 0.1);
-  padding-bottom: calc(var(--logoloop-logoHeight) * 0.1);
+  padding-top: calc(var(--logoloop-logoHeight) * 0.12);
+  padding-bottom: calc(var(--logoloop-logoHeight) * 0.12);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -64,11 +64,11 @@
   display: inline-flex;
   align-items: center;
   background: transparent;
-  color: #241910;
+  color: inherit;
 }
 
 .logoloop__node svg {
-  color: #241910;
+  color: inherit;
   fill: currentColor;
   width: 1em;
   height: 1em;
