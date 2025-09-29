@@ -126,6 +126,7 @@ canvas {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    pointer-events: none; /* 允许点击事件穿透到下层元素 */
 }
 
 .hero-content {
@@ -136,6 +137,7 @@ canvas {
     transform-style: preserve-3d;
     perspective: 1000px;
     padding: 0.5rem 0;
+    z-index: 5; /* 确保内容在canvas之上 */
 }
 
 .header {
@@ -170,6 +172,8 @@ canvas {
     gap: 0.5rem;
     align-items: center;
     justify-content: center;
+    position: relative;
+    z-index: 10; /* 确保图标在最上层 */
 }
 
 .client-logos .client-logo {

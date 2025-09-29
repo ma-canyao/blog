@@ -6,6 +6,7 @@
   border: none;
   outline: none;
   background: transparent;
+  z-index: 15; /* 确保LogoLoop在最顶层 */
 
   --logoloop-gap: 30px;
   --logoloop-logoHeight: 45px;
@@ -83,7 +84,7 @@
   image-rendering: -webkit-optimize-contrast;
   image-rendering: crisp-edges;
   -webkit-user-drag: none;
-  pointer-events: none;
+  /* pointer-events: none; 注释掉以允许点击 */
   /* Links handle interaction */
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }

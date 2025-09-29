@@ -227,6 +227,10 @@ export const LogoLoop = memo(
           aria-label={itemAriaLabel || 'logo link'}
           target="_blank"
           rel="noreferrer noopener"
+          onClick={(e) => {
+            console.log('Logo clicked:', item.title, item.href);
+            // 确保链接能正常工作
+          }}
         >
           {content}
         </a>

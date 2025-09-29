@@ -46,7 +46,7 @@ const HeroSection = ({ currentFrame, onImagesLoaded }) => {
             <div className="client-logos">
               <LogoLoop
                 logos={techLogos}
-                speed={120}
+                speed={80}
                 direction="left"
                 logoHeight={45}
                 gap={30}
