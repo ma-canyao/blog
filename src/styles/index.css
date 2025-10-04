@@ -228,8 +228,8 @@ section {
 .outro {
     display: block;
     text-align: center;
-    background-color: #000;
-    color: #fff;
+    background-color: #f9fafb;
+    color: #111827;
     min-height: 100vh;
 }
 
@@ -345,4 +345,61 @@ canvas {
     .hero-img-container {
         width: calc(100% - 4rem);
     }
+}
+
+/* Radial Orbital Timeline Animations */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes ping {
+  75%, 100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* Backdrop blur utilities */
+@layer utilities {
+  .backdrop-blur-md {
+    backdrop-filter: blur(12px);
+  }
+  
+  .backdrop-blur-lg {
+    backdrop-filter: blur(16px);
+  }
+}
+
+/* View Transition API support */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* Slow spin animation for search component */
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 3s linear infinite;
 }

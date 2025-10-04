@@ -9,7 +9,7 @@ const useScrollAnimation = () => {
   const [currentFrame, setCurrentFrame] = useState(0);
   const [imagesLoaded, setImagesLoaded] = useState(false);
   const lenisRef = useRef(null);
-  const frameCount = 198;
+  const frameCount = 99;
 
   const initLenis = () => {
     const lenis = new Lenis();

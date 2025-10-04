@@ -1,21 +1,18 @@
 import React from 'react';
-import Navigation from './components/Navigation';
-import HeroSection from './components/HeroSection';
-import OutroSection from './components/OutroSection';
-import useScrollAnimation from './hooks/useScrollAnimation';
+import { Routes, Route } from 'react-router-dom';
+import HomePage from './pages/HomePage';
+import Home from './pages/Home';
+import ScrollToTop from './components/ScrollToTop';
 
 function App() {
-  const { currentFrame, onImagesLoaded } = useScrollAnimation();
-
   return (
-    <div className="App">
-      <Navigation />
-      <HeroSection 
-        currentFrame={currentFrame} 
-        onImagesLoaded={onImagesLoaded} 
-      />
-      <OutroSection />
-    </div>
+    <>
+      <ScrollToTop />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/blog" element={<Home />} />
+      </Routes>
+    </>
   );
 }
 

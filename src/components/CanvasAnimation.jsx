@@ -3,7 +3,7 @@ import React, { useRef, useEffect, useCallback } from 'react';
 const CanvasAnimation = ({ currentFrame, onImagesLoaded }) => {
   const canvasRef = useRef(null);
   const imagesRef = useRef([]);
-  const frameCountRef = useRef(198);
+  const frameCountRef = useRef(99);
   const loadedImagesRef = useRef(0);
 
   const setCanvasSize = useCallback(() => {
@@ -62,7 +62,7 @@ const CanvasAnimation = ({ currentFrame, onImagesLoaded }) => {
 
   useEffect(() => {
     const frameCount = frameCountRef.current;
-    const currentFrame = (index) => `/frames/Image${index + 1}.jpg`;
+    const currentFrame = (index) => `/frames/image${index + 1}.jpg`;
 
     const onLoad = () => {
       loadedImagesRef.current++;

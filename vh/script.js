@@ -23,8 +23,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     setCanvasSize();
 
-    const frameCount = 198;
-    const currentFrame = (index) => `./frames/Image${index + 1}.jpg`;
+    const frameCount = 99;
+    const currentFrame = (index) => `./frames/image${index + 1}.jpg`;
 
     let images = [];
     let videoFrames = { frame: 0 };
