@@ -2,11 +2,22 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
 
 export function useTheme() {
-  const [darkMode, setDarkMode] = useState(() =>
-    typeof window !== 'undefined'
-      ? document.documentElement.classList.contains('dark')
-      : false
-  );
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    
+    // 从 localStorage 读取保存的主题
+    const savedTheme = localStorage.getItem('theme');
+    const isDark = savedTheme === 'dark';
+    
+    // 立即应用到 document
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    
+    return isDark;
+  });
   
   const buttonRef = useRef<HTMLElement | null>(null);
 

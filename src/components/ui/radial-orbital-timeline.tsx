@@ -1,6 +1,5 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import { ArrowRight, Link, Zap, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,7 +28,6 @@ export default function RadialOrbitalTimeline({
   timelineData,
   avatarUrl,
 }: RadialOrbitalTimelineProps) {
-  const navigate = useNavigate();
   const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>(
     {}
   );
@@ -324,7 +322,7 @@ export default function RadialOrbitalTimeline({
                             className="w-full flex items-center justify-center h-9 text-sm bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white transition-all shadow-md hover:shadow-lg"
                             onClick={(e) => {
                               e.stopPropagation();
-                              navigate(item.link!);
+                              window.open(item.link!, '_blank');
                             }}
                           >
                             <ExternalLink size={14} className="mr-2" />

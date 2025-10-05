@@ -8,7 +8,7 @@
   :root {
     --fg: #241910;
     --bg: #fefbf4;
-    
+
     /* shadcn/ui theme variables */
     --background: 0 0% 100%;
     --foreground: 20 14.3% 4.1%;
@@ -29,7 +29,10 @@
     --border: 20 5.9% 90%;
     --input: 20 5.9% 90%;
     --ring: 20 14.3% 4.1%;
-    --radius: 0.5rem;
+    --radius: 1rem;
+    
+    /* Auth UI specific variables */
+    --color-destructive-foreground: var(--destructive-foreground);
   }
 
   .dark {
@@ -402,4 +405,52 @@ canvas {
 
 .animate-spin-slow {
   animation: spin-slow 3s linear infinite;
+}
+
+/* Fade-in animation for notifications */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.3s ease-out;
+}
+
+/* Slide-in-right animation for toasts */
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(100px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 0.3s ease-out;
+}
+
+/* Scale-in animation for dialogs */
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-scale-in {
+  animation: scale-in 0.2s ease-out;
 }

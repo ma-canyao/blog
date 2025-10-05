@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { HomeIcon, Search, FolderOpen, MessageSquare, Star, User, Sun, Moon } from 'lucide-react';
+import { HomeIcon, Search, FolderOpen, MessageSquare, Star, User, Sun, Moon, RefreshCw, Settings } from 'lucide-react';
 import { Dock, DockIcon, DockItem, DockLabel } from '@/components/ui/dock';
 import { useTheme } from '@/hooks/useTheme';
 import SuggestiveSearch from '@/components/ui/suggestive-search';
+import SplitText from '@/components/ui/SplitText';
 import { AnimatePresence, motion } from 'framer-motion';
+import { quotesAPI, authAPI, blogAPI } from '@/services/api';
+import { gsap } from 'gsap';
 
 function Home() {
   const navigate = useNavigate();
@@ -14,6 +17,168 @@ function Home() {
   const [showSearch, setShowSearch] = useState(false);
   const { darkMode, toggleTheme } = useTheme();
   const themeButtonRef = useRef(null);
+  
+  // 语录状态
+  const [quote, setQuote] = useState({ content: '加载中...', author: '' });
+  const [quoteLoading, setQuoteLoading] = useState(false);
+
+  // 博客文章状态
+  const [blogPosts, setBlogPosts] = useState([]);
+  const [postsLoading, setPostsLoading] = useState(true);
+
+  // 站点信息状态
+  const SITE_START_DATE = '2025-10-05';
+  const calculateRunningDays = () => {
+    // 使用本地日期，避免时区问题
+    const now = new Date();
+    const startDate = new Date(SITE_START_DATE + 'T00:00:00');
+    
+    // 将两个日期都转换为本地日期的零点
+    const nowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startDateLocal = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+    
+    const diffTime = nowDate.getTime() - startDateLocal.getTime();
+    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    
+    return diffDays;
+  };
+  const [runningDays, setRunningDays] = useState(calculateRunningDays());
+
+  // 交互卡片效果 Hook
+  const useInteractiveCard = () => {
+    const cardRef = useRef(null);
+
+    useEffect(() => {
+      const element = cardRef.current;
+      if (!element) return;
+
+      const handleMouseMove = (e) => {
+        const rect = element.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const centerX = rect.width / 2;
+        const centerY = rect.height / 2;
+
+        // 倾斜效果
+        const rotateX = ((y - centerY) / centerY) * -5;
+        const rotateY = ((x - centerX) / centerX) * 5;
+
+        gsap.to(element, {
+          rotateX,
+          rotateY,
+          duration: 0.3,
+          ease: 'power2.out',
+          transformPerspective: 1000,
+        });
+
+        // 磁力吸附效果
+        const magnetX = (x - centerX) * 0.03;
+        const magnetY = (y - centerY) * 0.03;
+
+        gsap.to(element, {
+          x: magnetX,
+          y: magnetY,
+          duration: 0.3,
+          ease: 'power2.out',
+        });
+      };
+
+      const handleMouseLeave = () => {
+        gsap.to(element, {
+          rotateX: 0,
+          rotateY: 0,
+          x: 0,
+          y: 0,
+          duration: 0.5,
+          ease: 'power2.out',
+        });
+      };
+
+      element.addEventListener('mousemove', handleMouseMove);
+      element.addEventListener('mouseleave', handleMouseLeave);
+
+      return () => {
+        element.removeEventListener('mousemove', handleMouseMove);
+        element.removeEventListener('mouseleave', handleMouseLeave);
+      };
+    }, []);
+
+    return cardRef;
+  };
+
+  const aboutMeRef = useInteractiveCard();
+  const quoteRef = useInteractiveCard();
+  const siteInfoRef = useInteractiveCard();
+
+  // 页面是否已加载（控制入场动画只播放一次）
+  const [hasLoaded, setHasLoaded] = useState(false);
+  
+  // 当前用户信息
+  const [currentUser, setCurrentUser] = useState(null);
+
+  useEffect(() => {
+    setHasLoaded(true);
+    // 获取当前用户
+    const user = authAPI.getCurrentUser();
+    setCurrentUser(user);
+    // 加载文章
+    loadPosts();
+  }, []);
+
+  // 运行天数自动更新
+  useEffect(() => {
+    // 立即更新一次
+    setRunningDays(calculateRunningDays());
+
+    // 每小时更新一次（避免过于频繁）
+    const interval = setInterval(() => {
+      setRunningDays(calculateRunningDays());
+    }, 60 * 60 * 1000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // 获取文章列表
+  const loadPosts = async () => {
+    try {
+      setPostsLoading(true);
+      const response = await blogAPI.getAll({ page: 1, limit: 100 });
+      setBlogPosts(response.data.data.posts || []);
+    } catch (error) {
+      console.error('加载文章失败:', error);
+      setBlogPosts([]);
+    } finally {
+      setPostsLoading(false);
+    }
+  };
+
+  // 获取随机语录
+  const fetchRandomQuote = async () => {
+    setQuoteLoading(true);
+    try {
+      const response = await quotesAPI.getRandom();
+      setQuote(response.data.data);
+    } catch (error) {
+      console.error('获取语录失败:', error);
+      setQuote({ content: '代码如诗，技术如画，用心书写每一行代码，记录每一次成长。', author: '佚名' });
+    } finally {
+      setQuoteLoading(false);
+    }
+  };
+
+  // 初始加载语录
+  useEffect(() => {
+    fetchRandomQuote();
+  }, []);
+
+  // 自动刷新语录（每分钟刷新一次）
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchRandomQuote();
+    }, 60 * 1000); // 1分钟
+
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -37,64 +202,6 @@ function Home() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, [lastScrollY]);
 
-  // 博客文章数据
-  const blogPosts = [
-    {
-      id: 1,
-      title: '深入理解 React 18 的新特性',
-      excerpt: '探索 React 18 带来的并发渲染、自动批处理和全新的 Hooks，了解如何在项目中应用这些强大的功能...',
-      category: '技术',
-      date: '2025-01-15',
-      readTime: '8 分钟',
-      image: 'https://images.unsplash.com/photo-1633356122544-f134324a6cee?w=800&q=80'
-    },
-    {
-      id: 2,
-      title: '构建现代化的 3D Web 体验',
-      excerpt: '使用 Three.js 和 React 创建令人惊叹的 3D 交互场景，让你的网站脱颖而出...',
-      category: '设计',
-      date: '2025-01-10',
-      readTime: '12 分钟',
-      image: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80'
-    },
-    {
-      id: 3,
-      title: 'TypeScript 最佳实践指南',
-      excerpt: '从基础到进阶，掌握 TypeScript 在大型项目中的应用技巧和设计模式...',
-      category: '技术',
-      date: '2025-01-05',
-      readTime: '10 分钟',
-      image: 'https://images.unsplash.com/photo-1516116216624-53e697fedbea?w=800&q=80'
-    },
-    {
-      id: 4,
-      title: '我的编程之路与思考',
-      excerpt: '分享我从新手到专业开发者的成长历程，以及对技术学习的一些心得体会...',
-      category: '生活',
-      date: '2025-01-01',
-      readTime: '6 分钟',
-      image: 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&q=80'
-    },
-    {
-      id: 5,
-      title: '前端性能优化实战技巧',
-      excerpt: '从加载速度到运行性能，全方位提升你的 Web 应用体验...',
-      category: '技术',
-      date: '2023-12-28',
-      readTime: '15 分钟',
-      image: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&q=80'
-    },
-    {
-      id: 6,
-      title: 'UI/UX 设计趋势 2025',
-      excerpt: '探索即将到来的设计趋势，从新拟态到玻璃态，再到动态设计...',
-      category: '设计',
-      date: '2023-12-20',
-      readTime: '7 分钟',
-      image: 'https://images.unsplash.com/photo-1561070791-2526d30994b5?w=800&q=80'
-    }
-  ];
-
   const dockItems = [
     {
       title: '主页',
@@ -114,22 +221,57 @@ function Home() {
     {
       title: '消息',
       icon: <MessageSquare className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
-      onClick: () => {},
+      onClick: () => {
+        // 检查是否登录
+        const token = localStorage.getItem('token');
+        if (!token) {
+          //alert('请先登录');
+          navigate('/login');
+        } else {
+          // TODO: 显示消息页面
+          //alert('消息功能开发中...');
+        }
+      },
     },
     {
       title: '收藏',
       icon: <Star className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
-      onClick: () => {},
+      onClick: () => {
+        // 检查是否登录
+        const token = localStorage.getItem('token');
+        if (!token) {
+          //alert('请先登录');
+          navigate('/login');
+        } else {
+          // TODO: 显示收藏页面
+          //alert('收藏功能开发中...');
+        }
+      },
     },
     {
       title: '个人',
       icon: <User className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
-      onClick: () => {},
+      onClick: () => {
+        // 检查是否登录
+        const token = localStorage.getItem('token');
+        if (!token) {
+          navigate('/login');
+        } else {
+          // 跳转到用户管理页面
+          navigate('/blog/user');
+        }
+      },
     },
+    // 管理员专用按钮
+    ...(currentUser?.role === 'admin' ? [{
+      title: '管理',
+      icon: <Settings className='h-full w-full text-orange-600 dark:text-orange-400' />,
+      onClick: () => navigate('/blog/admin/posts'),
+    }] : []),
     {
       title: darkMode ? '日间模式' : '夜间模式',
-      icon: darkMode ? 
-        <Sun className='h-full w-full text-neutral-600 dark:text-neutral-300' /> : 
+      icon: darkMode ?
+        <Sun className='h-full w-full text-neutral-600 dark:text-neutral-300' /> :
         <Moon className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
       onClick: () => {},
       ref: themeButtonRef,
@@ -139,17 +281,41 @@ function Home() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
       {/* Blog 标题 - 页面左上角 */}
-      <div className="absolute top-6 z-10" style={{ left: '124px' }}>
+      <motion.div 
+        className="fixed top-6 z-10" 
+        style={{ left: '124px' }}
+        initial={{ x: -200, opacity: 0, rotate: -20 }}
+        animate={{ 
+          x: showDock ? 0 : -200,
+          opacity: showDock ? 1 : 0,
+          rotate: hasLoaded ? 0 : -20
+        }}
+        transition={{ 
+          duration: hasLoaded ? 0.3 : 0.8,
+          delay: hasLoaded ? 0 : 0,
+          ease: hasLoaded ? 'easeOut' : 'backOut'
+        }}
+      >
         <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-gray-700 to-gray-900 dark:from-gray-200 dark:to-gray-400">
           Blog
         </h1>
-      </div>
+      </motion.div>
 
-      {/* Dock 导航栏 - 页面顶部中间 */}
-      <div 
-        className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ${
-          showDock ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-8 pointer-events-none'
-        }`}
+      {/* Dock 导航栏 - 页面顶部偏左 */}
+      <motion.div 
+        className="fixed -translate-x-1/2 z-50"
+        style={{ left: 'calc(50% - 200px)', pointerEvents: showDock ? 'auto' : 'none' }}
+        initial={{ y: -100, opacity: 0, scale: 0.8 }}
+        animate={{ 
+          y: showDock ? 16 : -100,
+          opacity: showDock ? 1 : 0,
+          scale: hasLoaded ? 1 : 0.8
+        }}
+        transition={{ 
+          duration: hasLoaded ? 0.3 : 0.8,
+          delay: hasLoaded ? 0 : 0.2,
+          ease: hasLoaded ? 'easeOut' : 'backOut'
+        }}
       >
         <Dock className='items-center bg-gray-50 dark:bg-gray-800' magnification={50} distance={100} panelHeight={56}>
           {dockItems.map((item, idx) => (
@@ -170,7 +336,7 @@ function Home() {
             </DockItem>
           ))}
         </Dock>
-      </div>
+      </motion.div>
 
       {/* 搜索栏 - 使用 Portal 渲染到 body */}
       {typeof document !== 'undefined' && createPortal(
@@ -224,7 +390,14 @@ function Home() {
           {/* 侧边栏 - 移到左边 */}
           <aside className="lg:w-80 space-y-6">
             {/* 关于我 */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 transition-colors">
+            <motion.div 
+              ref={aboutMeRef}
+              className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 transition-colors"
+              style={{ transformStyle: 'preserve-3d' }}
+              initial={{ x: -300, y: -100, opacity: 0, rotate: -15, scale: 0.8 }}
+              animate={hasLoaded ? { x: 0, y: 0, opacity: 1, rotate: 0, scale: 1 } : {}}
+              transition={{ duration: 0.8, delay: 0.4, ease: 'backOut' }}
+            >
               <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">关于我</h3>
               <div className="w-24 h-24 rounded-full mx-auto mb-4 overflow-hidden border-4 border-gray-200 dark:border-gray-700">
                 <img 
@@ -239,48 +412,69 @@ function Home() {
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-3 text-center">
                 热爱技术，喜欢探索新事物，记录成长的点点滴滴。
               </p>
-            </div>
-
-            {/* 热门标签 */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 transition-colors">
-              <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">热门标签</h3>
-              <div className="flex flex-wrap gap-2">
-                {['React', 'TypeScript', 'JavaScript', 'CSS', 'Node.js', 'UI/UX', 'Web3', '性能优化'].map(tag => (
-                  <span
-                    key={tag}
-                    className="px-3 py-1 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full hover:bg-gray-200 dark:hover:bg-gray-600 cursor-pointer transition-colors"
-                  >
-                    #{tag}
-                  </span>
-                ))}
-              </div>
-            </div>
+            </motion.div>
 
             {/* 语录 */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 transition-colors">
-              <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">每日语录</h3>
-              <div className="relative">
-                <svg className="absolute top-0 left-0 w-8 h-8 text-gray-300 dark:text-gray-600 opacity-50" fill="currentColor" viewBox="0 0 24 24">
+            <motion.div 
+              ref={quoteRef}
+              className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 transition-colors relative"
+              style={{ transformStyle: 'preserve-3d' }}
+              initial={{ x: -350, opacity: 0, rotate: 10, scale: 0.7 }}
+              animate={hasLoaded ? { x: 0, opacity: 1, rotate: 0, scale: 1 } : {}}
+              transition={{ duration: 0.8, delay: 0.5, ease: 'backOut' }}
+            >
+              <button
+                onClick={fetchRandomQuote}
+                disabled={quoteLoading}
+                className="absolute top-4 right-4 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed z-10"
+                title="换一条"
+              >
+                <RefreshCw 
+                  className={`w-4 h-4 text-gray-600 dark:text-gray-400 ${quoteLoading ? 'animate-spin' : ''}`}
+                />
+              </button>
+              <div className="relative pr-12">
+                <svg className="absolute top-0 left-0 w-8 h-8 text-gray-300 dark:text-gray-600 opacity-50 pointer-events-none" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M6 17h3l2-4V7H5v6h3zm8 0h3l2-4V7h-6v6h3z"/>
                 </svg>
-                <p className="text-gray-700 dark:text-gray-300 italic pl-10 leading-relaxed">
-                  代码如诗，技术如画，用心书写每一行代码，记录每一次成长。
-                </p>
+                <SplitText
+                  key={quote.content}
+                  text={quote.content}
+                  className="text-gray-700 dark:text-gray-300 italic pl-10 leading-relaxed"
+                  delay={30}
+                  duration={0.5}
+                  ease="power2.out"
+                  from={{ opacity: 0, y: 15 }}
+                  to={{ opacity: 1, y: 0 }}
+                  tag="p"
+                />
+                {quote.author && (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 text-right mt-2">
+                    — {quote.author}
+                  </p>
+                )}
               </div>
-            </div>
+            </motion.div>
 
             {/* 站点统计 */}
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 transition-colors">
+            <motion.div 
+              ref={siteInfoRef}
+              className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-6 transition-colors"
+              style={{ transformStyle: 'preserve-3d' }}
+              initial={{ x: -300, y: 100, opacity: 0, rotate: 15, scale: 0.8 }}
+              animate={hasLoaded ? { x: 0, y: 0, opacity: 1, rotate: 0, scale: 1 } : {}}
+              transition={{ duration: 0.8, delay: 0.6, ease: 'backOut' }}
+            >
               <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">站点信息</h3>
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-gray-600 dark:text-gray-400">建站日期</span>
-                  <span className="text-gray-900 dark:text-gray-100 font-semibold">2025-01-01</span>
+                  <span className="text-gray-900 dark:text-gray-100 font-semibold">{SITE_START_DATE}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-gray-600 dark:text-gray-400">运行天数</span>
                   <span className="text-gray-900 dark:text-gray-100 font-semibold">
-                    {Math.floor((new Date().getTime() - new Date('2025-01-01').getTime()) / (1000 * 60 * 60 * 24))} 天
+                    {runningDays} 天
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -288,17 +482,45 @@ function Home() {
                   <span className="text-gray-900 dark:text-gray-100 font-semibold">{blogPosts.length} 篇</span>
                 </div>
               </div>
-            </div>
+            </motion.div>
           </aside>
 
           {/* 主内容区 - 移到右边 */}
           <div className="flex-1">
             {/* 文章列表 */}
             <div className="space-y-6">
-              {blogPosts.map(post => (
-                <article
+              {postsLoading ? (
+                <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-12 text-center">
+                  <div className="text-gray-400 dark:text-gray-500">加载中...</div>
+                </div>
+              ) : blogPosts.length === 0 ? (
+                <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-12 text-center">
+                  <div className="text-gray-400 dark:text-gray-500 mb-4">
+                    <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
+                    还没有文章
+                  </h3>
+                  <p className="text-gray-500 dark:text-gray-400">
+                    {currentUser?.role === 'admin' ? '点击导航栏的"管理"按钮开始创作吧！' : '敬请期待更多精彩内容...'}
+                  </p>
+                </div>
+              ) : (
+                blogPosts.map((post, index) => (
+                <motion.article
                   key={post.id}
+                  onClick={() => window.open(`/blog/${encodeURIComponent(post.title)}`, '_blank')}
                   className="bg-white dark:bg-gray-800 rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden group cursor-pointer"
+                  initial={{ x: 300, opacity: 0, rotate: 5, scale: 0.9 }}
+                  animate={hasLoaded ? { x: 0, opacity: 1, rotate: 0, scale: 1 } : {}}
+                  transition={{ 
+                    duration: 0.6,
+                    delay: 0.3 + index * 0.1,
+                    ease: [0.34, 1.56, 0.64, 1],
+                    opacity: { duration: 0.4 }
+                  }}
                 >
                   <div className="md:flex">
                     <div className="md:w-1/3 h-48 md:h-auto overflow-hidden">
@@ -313,8 +535,9 @@ function Home() {
                         <span className="px-3 py-1 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full">
                           {post.category}
                         </span>
-                        <span className="text-sm text-gray-500 dark:text-gray-400">{post.date}</span>
-                        <span className="text-sm text-gray-500 dark:text-gray-400">· {post.readTime}</span>
+                        <span className="text-sm text-gray-500 dark:text-gray-400">
+                          {new Date(post.created_at).toLocaleDateString('zh-CN')}
+                        </span>
                       </div>
                       <h3 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-3 group-hover:text-gray-600 dark:group-hover:text-gray-300 transition-colors">
                         {post.title}
@@ -329,22 +552,27 @@ function Home() {
                       </div>
                     </div>
                   </div>
-                </article>
-              ))}
+                </motion.article>
+              )))}
             </div>
           </div>
         </div>
       </div>
 
       {/* 页脚 */}
-      <footer className="bg-gray-900 dark:bg-gray-950 text-gray-400 dark:text-gray-500 py-12 mt-20 transition-colors">
+      <motion.footer 
+        className="bg-gray-900 dark:bg-gray-950 text-gray-400 dark:text-gray-500 py-12 mt-20 transition-colors"
+        initial={{ y: 100, opacity: 0 }}
+        animate={hasLoaded ? { y: 0, opacity: 1 } : {}}
+        transition={{ duration: 0.8, delay: 1.2, ease: 'backOut' }}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
             <p className="text-sm">© 2025 Blog. All rights reserved.</p>
             <p className="text-xs mt-2">用心记录，分享技术与生活</p>
           </div>
         </div>
-      </footer>
+      </motion.footer>
     </div>
   );
 }
