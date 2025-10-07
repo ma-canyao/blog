@@ -24,7 +24,7 @@ function AdminPosts() {
     }
     if (currentUser.role !== 'admin') {
       alert('权限不足，需要管理员权限');
-      navigate('/blog');
+      navigate('/admin');
       return;
     }
     setUser(currentUser);
@@ -74,7 +74,7 @@ function AdminPosts() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
-                onClick={() => navigate('/blog')}
+                onClick={() => navigate('/admin')}
                 className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
               >
                 <ArrowLeft className="w-5 h-5 text-gray-600 dark:text-gray-400" />

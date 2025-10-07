@@ -41,7 +41,7 @@ const HeroSection = ({ currentFrame, onImagesLoaded }) => {
       <CanvasAnimation currentFrame={currentFrame} onImagesLoaded={onImagesLoaded} />
       <div className="hero-content">
         <div className="header">
-          <h1>0ne unified workspace to build, test, and ship AI faster</h1>
+          <h1>A unified environment for presenting projects that have been constructed</h1>
           <p>Trusted by</p>
             <div className="client-logos">
               <LogoLoop

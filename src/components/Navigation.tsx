@@ -1,16 +1,17 @@
 import { useState, useRef } from 'react';
-import AudioPlayer from './ui/audio-player';
-import { musicList } from '../data/musicList';
+import SyncedMusicDropdown from './SyncedMusicDropdown';
+import { useMusicPlayer } from '../contexts/MusicPlayerContext';
 
 const Navigation = () => {
   const [showPlayer, setShowPlayer] = useState(false);
-  const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
-  const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
-  const [isUserPlaying, setIsUserPlaying] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const hideTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const currentTrack = musicList[currentTrackIndex];
+  // 使用全局音乐播放器上下文
+  const { 
+    isPlaying, 
+    play, 
+  } = useMusicPlayer();
 
   const handleMouseEnter = () => {
     if (hideTimeoutRef.current) {
@@ -20,8 +21,8 @@ const Navigation = () => {
     setShowPlayer(true);
     
     // 首次打开时自动播放
-    if (!hasStarted) {
-      setShouldAutoPlay(true);
+    if (!hasStarted && !isPlaying) {
+      play();
       setHasStarted(true);
     }
   };
@@ -30,30 +31,6 @@ const Navigation = () => {
     hideTimeoutRef.current = setTimeout(() => {
       setShowPlayer(false);
     }, 200);
-  };
-
-  const handlePrevious = () => {
-    setCurrentTrackIndex((prev) => 
-      prev === 0 ? musicList.length - 1 : prev - 1
-    );
-    // 切换歌曲后继续播放（如果之前在播放或刚开始）
-    if (isUserPlaying || hasStarted) {
-      setShouldAutoPlay(true);
-    }
-  };
-
-  const handleNext = () => {
-    setCurrentTrackIndex((prev) => 
-      prev === musicList.length - 1 ? 0 : prev + 1
-    );
-    // 切换歌曲后继续播放（如果之前在播放或刚开始）
-    if (isUserPlaying || hasStarted) {
-      setShouldAutoPlay(true);
-    }
-  };
-
-  const handlePlayStateChange = (playing: boolean) => {
-    setIsUserPlaying(playing);
   };
 
   return (
@@ -67,7 +44,7 @@ const Navigation = () => {
           onMouseLeave={handleMouseLeave}
         >
           <a href="#" onClick={(e) => e.preventDefault()}>
-            音乐 {isUserPlaying ? '♪' : '♫'}
+            音乐 {isPlaying ? '♪' : '♫'}
           </a>
           <div 
             className="audio-player-dropdown"
@@ -75,24 +52,14 @@ const Navigation = () => {
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
           >
-            <AudioPlayer
-              src={currentTrack.src}
-              cover={currentTrack.cover}
-              title={currentTrack.title}
-              onPrevious={handlePrevious}
-              onNext={handleNext}
-              currentIndex={currentTrackIndex}
-              totalTracks={musicList.length}
-              autoPlay={shouldAutoPlay}
-              onPlayStateChange={handlePlayStateChange}
-            />
+            <SyncedMusicDropdown />
           </div>
         </div>
       </div>
       <div className="logo">
         <a href="#">
           <img src="https://www.gologo.com.cn/statics/assets-web/images/gologo.svg" alt="Logo" />
-          Byewind
+          Brewing
         </a>
       </div>
       <div className="nav-spacer"></div>

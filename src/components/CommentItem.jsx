@@ -82,7 +82,10 @@ function CommentItem({ comment, currentUser, onDelete, onReply, depth = 0, allCo
   // 如果是子评论（非主评论），只渲染单个评论，不渲染回复列表
   if (!isMainComment) {
     return (
-      <div className="ml-8 sm:ml-12 mt-3">
+      <div 
+        id={`comment-${comment.id}`}
+        className="ml-8 sm:ml-12 mt-3 transition-all duration-300"
+      >
         <div className="flex items-start gap-3">
           {/* 头像 - 统一大小 */}
           <div className="flex-shrink-0">
@@ -107,8 +110,8 @@ function CommentItem({ comment, currentUser, onDelete, onReply, depth = 0, allCo
                   <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                     {comment.username}
                   </span>
-                  {currentUser?.role === 'admin' && comment.user_id === currentUser.id && (
-                    <span className="px-2 py-0.5 text-xs bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 rounded">
+                  {comment.role === 'admin' && (
+                    <span className="px-2 py-0.5 text-xs bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 rounded font-medium">
                       管理员
                     </span>
                   )}
@@ -158,7 +161,10 @@ function CommentItem({ comment, currentUser, onDelete, onReply, depth = 0, allCo
 
   // 主评论渲染：显示评论 + 扁平化的回复列表
   return (
-    <div className="mb-6">
+    <div 
+      id={`comment-${comment.id}`}
+      className="mb-6 transition-all duration-300"
+    >
       <div className="flex items-start gap-3">
         {/* 头像 - 统一大小 */}
         <div className="flex-shrink-0">
@@ -183,8 +189,8 @@ function CommentItem({ comment, currentUser, onDelete, onReply, depth = 0, allCo
                 <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
                   {comment.username}
                 </span>
-                {currentUser?.role === 'admin' && comment.user_id === currentUser.id && (
-                  <span className="px-2 py-0.5 text-xs bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 rounded">
+                {comment.role === 'admin' && (
+                  <span className="px-2 py-0.5 text-xs bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 rounded font-medium">
                     管理员
                   </span>
                 )}

@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Heart, MessageCircle, Calendar, Send, X } from 'lucide-react';
-import { blogAPI, commentsAPI, favoritesAPI, authAPI } from '@/services/api';
+import { ArrowLeft, Heart, MessageCircle, Calendar, Send, X, HomeIcon, Search, Link, Music, Images, User, Sun, Moon, Settings } from 'lucide-react';
+import { blogAPI, commentsAPI, favoritesAPI, authAPI, friendLinksAPI } from '@/services/api';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { atomDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
@@ -9,6 +9,10 @@ import { toast, ToastContainer } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import CommentItem from '@/components/CommentItem';
 import { motion } from 'framer-motion';
+import { Dock, DockIcon, DockItem, DockLabel } from '@/components/ui/dock';
+import { useTheme } from '@/hooks/useTheme';
+import SyncedAudioPlayer from '@/components/SyncedAudioPlayer.tsx';
+import ContactDialog from '@/components/ContactDialog';
 import '@/styles/markdown.css';
 
 function BlogDetail() {
@@ -22,9 +26,13 @@ function BlogDetail() {
   const [isFavorited, setIsFavorited] = useState(false);
   const [favoriteCount, setFavoriteCount] = useState(0);
   const [submittingComment, setSubmittingComment] = useState(false);
-  const currentUser = authAPI.getCurrentUser();
+  const [currentUser, setCurrentUser] = useState(authAPI.getCurrentUser());
   const { confirm, ConfirmDialog } = useConfirm();
   const commentInputRef = React.useRef(null);
+  const [showMusicPlayer, setShowMusicPlayer] = useState(false);
+  const [showContactDialog, setShowContactDialog] = useState(false);
+  const { darkMode, toggleTheme } = useTheme();
+  const themeButtonRef = useRef(null);
 
   // 递归计算评论总数（包含所有回复）
   const getTotalCommentCount = (comments) => {
@@ -40,7 +48,8 @@ function BlogDetail() {
 
   // 处理回复
   const handleReply = (comment) => {
-    setReplyTo({ id: comment.id, username: comment.username });
+    // 确保 id 是整数
+    setReplyTo({ id: parseInt(comment.id, 10), username: comment.username });
     // 滚动到评论输入框并聚焦
     setTimeout(() => {
       commentInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -48,20 +57,115 @@ function BlogDetail() {
     }, 100);
   };
 
+  // 监听用户登录状态变化
+  useEffect(() => {
+    const handleStorageChange = () => {
+      const user = authAPI.getCurrentUser();
+      setCurrentUser(user);
+    };
+
+    // 监听 storage 事件（跨标签页）
+    window.addEventListener('storage', handleStorageChange);
+    
+    // 自定义事件监听（同一标签页内的登录/退出）
+    window.addEventListener('userChange', handleStorageChange);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('userChange', handleStorageChange);
+    };
+  }, []);
+
   useEffect(() => {
     if (title) {
       loadPostDetail();
     }
   }, [title]);
 
+  // 滚动到指定评论
+  useEffect(() => {
+    const hash = window.location.hash;
+    console.log('🔍 检测到 hash:', hash);
+    console.log('📝 评论数量:', comments.length);
+    
+    if (hash && hash.startsWith('#comment-') && comments.length > 0) {
+      // 使用重试机制，确保评论已经渲染
+      let attempts = 0;
+      const maxAttempts = 15;
+      
+      const tryScroll = () => {
+        attempts++;
+        let element = document.querySelector(hash);
+        
+        console.log(`🔄 第${attempts}次尝试查找评论元素:`, hash, element ? '✅ 找到' : '❌ 未找到');
+        
+        if (!element && attempts === 2) {
+          // 第2次尝试时，点击所有"展开更多回复"按钮
+          console.log('🔓 尝试展开所有折叠的回复...');
+          const expandButtons = document.querySelectorAll('button');
+          expandButtons.forEach(btn => {
+            if (btn.textContent.includes('展开其他') || btn.textContent.includes('条回复')) {
+              console.log('👆 点击展开按钮:', btn.textContent);
+              btn.click();
+            }
+          });
+          // 展开后再次查找
+          setTimeout(() => {
+            element = document.querySelector(hash);
+            if (element) {
+              console.log('✅ 展开后找到评论元素');
+              performScroll(element);
+            } else {
+              // 继续重试
+              setTimeout(tryScroll, 100);
+            }
+          }, 150);
+          return;
+        }
+        
+        if (element) {
+          // 找到元素，执行滚动
+          performScroll(element);
+        } else if (attempts < maxAttempts) {
+          // 还没找到，继续重试
+          setTimeout(tryScroll, 100);
+        } else {
+          console.warn('❌ 无法找到评论元素:', hash);
+          console.log('📋 当前页面所有带ID的元素:', 
+            Array.from(document.querySelectorAll('[id^="comment-"]')).map(el => el.id)
+          );
+        }
+      };
+      
+      const performScroll = (element) => {
+        console.log('✅ 找到评论元素，开始滚动');
+        // 瞬间跳转，无滚动动画
+        element.scrollIntoView({ behavior: 'auto', block: 'center' });
+        // 添加高亮效果
+        element.classList.add('highlight-comment');
+        setTimeout(() => {
+          element.classList.remove('highlight-comment');
+        }, 3000);
+      };
+      
+      // 初次尝试延迟300ms，更快响应
+      setTimeout(tryScroll, 300);
+    }
+  }, [comments]); // 当评论加载完成后执行
+
   useEffect(() => {
     if (post && post.id) {
       loadComments();
+      
+      // 根据用户登录状态检查收藏
       if (currentUser) {
         checkFavoriteStatus();
+      } else {
+        // 用户未登录，重置收藏状态
+        setIsFavorited(false);
       }
     }
-  }, [post]);
+  }, [post, currentUser]);
 
   const loadPostDetail = async () => {
     try {
@@ -178,7 +282,8 @@ function BlogDetail() {
 
     try {
       setSubmittingComment(true);
-      const parentId = replyTo?.id || null;
+      // 确保 parentId 是整数或 null
+      const parentId = replyTo?.id ? parseInt(replyTo.id, 10) : null;
       await commentsAPI.create(post.id, newComment, parentId);
       
       // 重新加载评论以保持树形结构正确
@@ -193,6 +298,21 @@ function BlogDetail() {
       toast.error(errorMessage);
     } finally {
       setSubmittingComment(false);
+    }
+  };
+
+  // 处理友情链接点击
+  const handleFriendLinksClick = async () => {
+    try {
+      const response = await friendLinksAPI.check();
+      if (response.data.data.hasLinks) {
+        navigate('/friend-links');
+      } else {
+        setShowContactDialog(true);
+      }
+    } catch (error) {
+      console.error('检查友情链接失败:', error);
+      setShowContactDialog(true);
     }
   };
 
@@ -234,34 +354,121 @@ function BlogDetail() {
     return null;
   }
 
+  // 导航栏按钮配置
+  const dockItems = [
+    {
+      title: '主页',
+      icon: <HomeIcon className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      onClick: () => navigate('/blog'),
+    },
+    {
+      title: '搜索',
+      icon: <Search className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      onClick: () => navigate('/blog'),
+    },
+    {
+      title: '友情链接',
+      icon: <Link className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      onClick: handleFriendLinksClick,
+    },
+    {
+      title: '音乐',
+      icon: <Music className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      onClick: () => setShowMusicPlayer(!showMusicPlayer),
+    },
+    {
+      title: '相册',
+      icon: <Images className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      onClick: () => navigate('/album'),
+    },
+    {
+      title: '个人',
+      icon: <User className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      onClick: () => {
+        const token = localStorage.getItem('token');
+        if (!token) {
+          navigate('/login');
+        } else {
+          navigate('/blog/user');
+        }
+      },
+    },
+    ...(currentUser?.role === 'admin' ? [{
+      title: '管理',
+      icon: <Settings className='h-full w-full text-orange-600 dark:text-orange-400' />,
+      onClick: () => navigate('/admin'),
+    }] : []),
+    {
+      title: darkMode ? '日间模式' : '夜间模式',
+      icon: darkMode ?
+        <Sun className='h-full w-full text-neutral-600 dark:text-neutral-300' /> :
+        <Moon className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      onClick: () => {},
+      ref: themeButtonRef,
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      {/* 音乐播放器 */}
+      {showMusicPlayer && (
+        <SyncedAudioPlayer onClose={() => setShowMusicPlayer(false)} position="bottom-right" />
+      )}
+
+      {/* 联系作者弹框 */}
+      <ContactDialog 
+        isOpen={showContactDialog} 
+        onClose={() => setShowContactDialog(false)} 
+      />
+
       {/* 顶部导航 */}
       <div className="sticky top-0 z-40 bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg border-b border-gray-200 dark:border-gray-700">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <div className="flex items-center justify-between">
+            {/* 左侧：返回按钮 */}
             <button
               onClick={() => navigate('/blog')}
-              className="flex items-center gap-2 px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+              className="flex items-center gap-2 px-3 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100/50 dark:hover:bg-gray-700/50 rounded-lg transition-colors"
             >
               <ArrowLeft className="w-5 h-5" />
               <span>返回</span>
             </button>
 
-            <div className="flex items-center gap-4">
-              <button
-                onClick={handleToggleFavorite}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all ${
-                  isFavorited
-                    ? 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
-                }`}
-              >
-                <Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`} />
-                <span>{isFavorited ? '已收藏' : '收藏'}</span>
-                <span className="text-sm">({favoriteCount})</span>
-              </button>
+            {/* 中间：Dock 导航栏 */}
+            <div className="flex-shrink-0">
+              <Dock className='items-center bg-transparent' magnification={50} distance={100} panelHeight={56}>
+                {dockItems.map((item, idx) => (
+                  <DockItem
+                    key={idx}
+                    className='aspect-square rounded-full bg-white dark:bg-gray-700 shadow-lg cursor-pointer transition-colors'
+                    onClick={(e) => {
+                      if (item.ref) {
+                        toggleTheme(e.currentTarget);
+                      } else {
+                        item.onClick();
+                      }
+                    }}
+                  >
+                    <DockLabel>{item.title}</DockLabel>
+                    <DockIcon>{item.icon}</DockIcon>
+                  </DockItem>
+                ))}
+              </Dock>
             </div>
+
+            {/* 右侧：收藏按钮 */}
+            <button
+              onClick={handleToggleFavorite}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all ${
+                isFavorited
+                  ? 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400'
+                  : 'bg-gray-100/50 dark:bg-gray-700/50 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
+              }`}
+            >
+              <Heart className={`w-5 h-5 ${isFavorited ? 'fill-current' : ''}`} />
+              <span className="hidden sm:inline">{isFavorited ? '已收藏' : '收藏'}</span>
+              <span className="text-sm">({favoriteCount})</span>
+            </button>
           </div>
         </div>
       </div>

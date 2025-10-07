@@ -2,6 +2,7 @@ import express from 'express';
 import { body, validationResult } from 'express-validator';
 import { query } from '../config/database.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { createNotification } from './notifications.js';
 
 const router = express.Router();
 
@@ -15,7 +16,8 @@ router.get('/:postId', async (req, res) => {
       SELECT 
         c.*,
         u.username,
-        u.avatar
+        u.avatar,
+        u.role
       FROM comments c
       LEFT JOIN users u ON c.user_id = u.id
       WHERE c.post_id = ?
@@ -74,7 +76,7 @@ router.get('/:postId', async (req, res) => {
 router.post('/:postId', authenticateToken,
   [
     body('content').trim().notEmpty().withMessage('评论内容不能为空'),
-    body('parentId').optional().isInt().withMessage('父评论ID必须是整数')
+    body('parentId').optional({ nullable: true, checkFalsy: true }).isInt().withMessage('父评论ID必须是整数')
   ],
   async (req, res) => {
     try {
@@ -87,7 +89,10 @@ router.post('/:postId', authenticateToken,
       }
 
       const { postId } = req.params;
-      const { content, parentId } = req.body;
+      let { content, parentId } = req.body;
+      
+      // 确保 parentId 是整数或 null
+      parentId = parentId ? parseInt(parentId, 10) : null;
 
       // 检查文章是否存在
       const posts = await query(
@@ -122,6 +127,41 @@ router.post('/:postId', authenticateToken,
         'INSERT INTO comments (user_id, post_id, content, parent_id) VALUES (?, ?, ?, ?)',
         [req.userId, postId, content, parentId || null]
       );
+
+      // 如果是回复，创建通知
+      if (parentId) {
+        try {
+          // 获取父评论信息
+          const [parentComment] = await query(
+            `SELECT c.user_id, c.content, bp.title, bp.id as post_id
+             FROM comments c
+             LEFT JOIN blog_posts bp ON c.post_id = bp.id
+             WHERE c.id = ?`,
+            [parentId]
+          );
+
+          // 只有当回复的不是自己的评论时才创建通知
+          if (parentComment && parentComment.user_id !== req.userId) {
+            const [currentUser] = await query(
+              'SELECT username FROM users WHERE id = ?',
+              [req.userId]
+            );
+
+            await createNotification({
+              userId: parentComment.user_id,
+              type: 'comment_reply',
+              title: '收到新回复',
+              content: `${currentUser.username} 回复了你的评论：${content.substring(0, 50)}${content.length > 50 ? '...' : ''}`,
+              link: `/blog/${encodeURIComponent(parentComment.title)}#comment-${result.insertId}`,
+              relatedUserId: req.userId,
+              relatedCommentId: result.insertId
+            });
+          }
+        } catch (notifError) {
+          console.error('创建通知失败:', notifError);
+          // 不影响评论创建，继续执行
+        }
+      }
 
       res.status(201).json({
         success: true,

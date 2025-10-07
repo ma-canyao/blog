@@ -181,9 +181,10 @@ PasswordInput.displayName = "PasswordInput";
 
 interface SignInFormProps {
   onSubmit?: (email: string, password: string) => void;
+  onForgotPassword?: () => void;
 }
 
-function SignInForm({ onSubmit }: SignInFormProps) {
+function SignInForm({ onSubmit, onForgotPassword }: SignInFormProps) {
   const handleSignIn = (event: React.FormEvent<HTMLFormElement>) => { 
     event.preventDefault(); 
     const formData = new FormData(event.currentTarget);
@@ -201,7 +202,21 @@ function SignInForm({ onSubmit }: SignInFormProps) {
       </div>
       <div className="grid gap-4">
         <div className="grid gap-2"><Label htmlFor="email">邮箱</Label><Input id="email" name="email" type="email" placeholder="email@example.com" required autoComplete="email" /></div>
-        <PasswordInput name="password" label="密码" required autoComplete="current-password" placeholder="password" />
+        <div className="grid gap-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">密码</Label>
+            {onForgotPassword && (
+              <button
+                type="button"
+                onClick={onForgotPassword}
+                className="text-xs text-primary hover:underline"
+              >
+                忘记密码？
+              </button>
+            )}
+          </div>
+          <PasswordInput name="password" required autoComplete="current-password" placeholder="password" />
+        </div>
         <Button type="submit" className="mt-2 bg-primary hover:bg-primary/90 text-primary-foreground">登录</Button>
       </div>
     </form>
@@ -244,26 +259,19 @@ interface AuthFormContainerProps {
   onToggle: () => void;
   onSignIn?: (email: string, password: string) => void;
   onSignUp?: (name: string, email: string, password: string) => void;
-  onGoogleSignIn?: () => void;
+  onForgotPassword?: () => void;
 }
 
-function AuthFormContainer({ isSignIn, onToggle, onSignIn, onSignUp, onGoogleSignIn }: AuthFormContainerProps) {
+function AuthFormContainer({ isSignIn, onToggle, onSignIn, onSignUp, onForgotPassword }: AuthFormContainerProps) {
     return (
         <div className="mx-auto grid w-[350px] gap-2">
-            {isSignIn ? <SignInForm onSubmit={onSignIn} /> : <SignUpForm onSubmit={onSignUp} />}
+            {isSignIn ? <SignInForm onSubmit={onSignIn} onForgotPassword={onForgotPassword} /> : <SignUpForm onSubmit={onSignUp} />}
             <div className="text-center text-sm text-foreground">
                 {isSignIn ? "还没有账号？" : "已经有账号了？"}{" "}
                 <Button variant="link" className="pl-1 text-foreground" onClick={onToggle}>
                     {isSignIn ? "注册" : "登录"}
                 </Button>
             </div>
-            <div className="relative text-center text-sm after:absolute after:inset-0 after:top-1/2 after:z-0 after:flex after:items-center after:border-t after:border-border">
-                <span className="relative z-10 bg-background px-2 text-muted-foreground">或继续使用</span>
-            </div>
-            <Button variant="outline" type="button" className="border-2 border-border dark:border-gray-600 hover:bg-accent hover:border-gray-400 dark:hover:border-gray-500 text-foreground" onClick={onGoogleSignIn || (() => console.log("Google登录被点击"))}>
-                <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google图标" className="mr-2 h-4 w-4" />
-                使用 Google 继续
-            </Button>
         </div>
     )
 }
@@ -284,7 +292,7 @@ interface AuthUIProps {
     signUpContent?: AuthContentProps;
     onSignIn?: (email: string, password: string) => void;
     onSignUp?: (name: string, email: string, password: string) => void;
-    onGoogleSignIn?: () => void;
+    onForgotPassword?: () => void;
 }
 
 const defaultSignInContent = {
@@ -309,7 +317,7 @@ const defaultSignUpContent = {
     }
 };
 
-export function AuthUI({ signInContent = {}, signUpContent = {}, onSignIn, onSignUp, onGoogleSignIn }: AuthUIProps) {
+export function AuthUI({ signInContent = {}, signUpContent = {}, onSignIn, onSignUp, onForgotPassword }: AuthUIProps) {
   const [isSignIn, setIsSignIn] = useState(true);
   const toggleForm = () => setIsSignIn((prev) => !prev);
 
@@ -338,7 +346,7 @@ export function AuthUI({ signInContent = {}, signUpContent = {}, onSignIn, onSig
           onToggle={toggleForm}
           onSignIn={onSignIn}
           onSignUp={onSignUp}
-          onGoogleSignIn={onGoogleSignIn}
+          onForgotPassword={onForgotPassword}
         />
       </div>
 

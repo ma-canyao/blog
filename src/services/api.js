@@ -85,7 +85,15 @@ export const authAPI = {
   logout: () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    // 触发自定义事件通知其他组件用户状态已改变
+    window.dispatchEvent(new Event('userChange'));
   },
+  
+  // 请求密码重置
+  requestPasswordReset: (email) => api.post('/auth/forgot-password', { email }),
+
+  // 重置密码
+  resetPassword: (token, newPassword) => api.post('/auth/reset-password', { token, newPassword }),
   
   // 检查是否已登录
   isAuthenticated: () => {
@@ -105,6 +113,18 @@ export const authAPI = {
       return null;
     }
   },
+  
+  // 检查是否是超级管理员
+  checkSuperAdmin: () => api.get('/auth/check-super-admin'),
+  
+  // 添加管理员（仅超级管理员）
+  addAdmin: (data) => api.post('/auth/add-admin', data),
+  
+  // 获取用户数量
+  getUsersCount: () => api.get('/auth/users/count'),
+  
+  // 获取所有用户
+  getAllUsers: () => api.get('/auth/users/all'),
 };
 
 // 博客相关 API
@@ -172,6 +192,131 @@ export const quotesAPI = {
   
   // 删除语录（需要登录）
   delete: (id) => api.delete(`/quotes/${id}`),
+};
+
+// 通知相关 API
+export const notificationsAPI = {
+  // 获取用户的通知列表
+  getAll: (params = {}) => api.get('/notifications', { params }),
+  
+  // 标记通知为已读
+  markAsRead: (id) => api.put(`/notifications/${id}/read`),
+  
+  // 标记所有通知为已读
+  markAllAsRead: () => api.put('/notifications/read-all'),
+};
+
+// 文件上传 API
+export const uploadAPI = {
+  // 上传单个文件（支持 File 对象或 FormData）
+  single: (fileOrFormData) => {
+    let formData;
+    if (fileOrFormData instanceof FormData) {
+      formData = fileOrFormData;
+    } else {
+      formData = new FormData();
+      formData.append('file', fileOrFormData);
+    }
+    return axios.post(`${API_BASE_URL}/upload/single`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    });
+  },
+  
+  // 上传多个文件
+  multiple: (files) => {
+    const formData = new FormData();
+    files.forEach(file => formData.append('files', file));
+    return axios.post(`${API_BASE_URL}/upload/multiple`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    });
+  },
+  
+  // 删除文件
+  delete: (filename) => api.delete(`/upload/${filename}`),
+};
+
+// 相册相关 API
+export const albumsAPI = {
+  // 获取所有相册
+  getAll: (params = {}) => api.get('/albums', { params }),
+  
+  // 获取单个相册详情
+  getBySlug: (slug) => api.get(`/albums/${slug}`),
+  
+  // 创建相册（管理员）
+  create: (data) => api.post('/albums', data),
+  
+  // 更新相册（管理员）
+  update: (id, data) => api.put(`/albums/${id}`, data),
+  
+  // 删除相册（管理员）
+  delete: (id) => api.delete(`/albums/${id}`),
+  
+  // 添加图片到相册
+  addPhoto: (albumId, data) => api.post(`/albums/${albumId}/photos`, data),
+  
+  // 删除相册图片
+  deletePhoto: (albumId, photoId) => api.delete(`/albums/${albumId}/photos/${photoId}`),
+  
+  // 获取相册权限列表（管理员）
+  getPermissions: (albumId) => api.get(`/albums/${albumId}/permissions`),
+  
+  // 授予用户权限（管理员）
+  grantPermission: (albumId, data) => api.post(`/albums/${albumId}/permissions`, data),
+  
+  // 撤销用户权限（管理员）
+  revokePermission: (albumId, userId) => api.delete(`/albums/${albumId}/permissions/${userId}`),
+  
+  // 检查当前用户是否有上传权限
+  checkPermission: (albumId) => api.get(`/albums/${albumId}/check-permission`),
+};
+
+// 音乐相关 API
+export const musicAPI = {
+  // 获取所有激活的音乐
+  getAll: () => api.get('/music'),
+  
+  // 获取所有音乐（管理员）
+  getAllAdmin: () => api.get('/music/all'),
+  
+  // 添加音乐（管理员）
+  create: (data) => api.post('/music', data),
+  
+  // 更新音乐（管理员）
+  update: (id, data) => api.put(`/music/${id}`, data),
+  
+  // 批量更新音乐顺序（管理员）
+  reorder: (tracks) => api.put('/music/reorder/batch', { tracks }),
+  
+  // 删除音乐（管理员）
+  delete: (id) => api.delete(`/music/${id}`),
+};
+
+// 友情链接 API
+export const friendLinksAPI = {
+  // 获取所有激活的友情链接（公开）
+  getAll: () => api.get('/friend-links'),
+  
+  // 检查是否有友情链接（公开）
+  check: () => api.get('/friend-links/check'),
+  
+  // 获取所有友情链接（管理员）
+  getAllAdmin: () => api.get('/friend-links/all'),
+  
+  // 添加友情链接（管理员）
+  create: (data) => api.post('/friend-links', data),
+  
+  // 更新友情链接（管理员）
+  update: (id, data) => api.put(`/friend-links/${id}`, data),
+  
+  // 删除友情链接（管理员）
+  delete: (id) => api.delete(`/friend-links/${id}`),
 };
 
 export default api;

@@ -56,3 +56,45 @@ export const optionalAuth = (req, res, next) => {
   }
 };
 
+// 管理员权限验证中间件
+export const isAdmin = async (req, res, next) => {
+  try {
+    // 需要先通过 authenticateToken 中间件
+    if (!req.userId) {
+      return res.status(401).json({
+        success: false,
+        message: '请先登录'
+      });
+    }
+
+    // 从数据库获取用户信息
+    const pool = (await import('../config/database.js')).default;
+    const [users] = await pool.execute(
+      'SELECT role FROM users WHERE id = ?',
+      [req.userId]
+    );
+
+    if (users.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: '用户不存在'
+      });
+    }
+
+    if (users[0].role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: '权限不足，需要管理员权限'
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error('管理员权限验证错误:', error);
+    return res.status(500).json({
+      success: false,
+      message: '权限验证失败'
+    });
+  }
+};
+

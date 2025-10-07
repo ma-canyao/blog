@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { AuthUI } from '@/components/ui/auth-fuse';
 import { authAPI } from '@/services/api';
 import { ArrowLeft, AlertCircle, CheckCircle, X } from 'lucide-react';
+import ForgotPasswordDialog from '@/components/ForgotPasswordDialog';
 
 function Login() {
   const navigate = useNavigate();
   const [signInError, setSignInError] = useState<string>('');
   const [signUpError, setSignUpError] = useState<string>('');
   const [signUpSuccess, setSignUpSuccess] = useState<string>('');
+  const [showForgotPassword, setShowForgotPassword] = useState<boolean>(false);
 
   // 自动清除错误消息
   useEffect(() => {
@@ -41,6 +43,9 @@ function Login() {
       // 保存登录信息
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
+      
+      // 触发自定义事件通知其他组件用户状态已改变
+      window.dispatchEvent(new Event('userChange'));
       
       // 跳转到博客页面
       navigate('/blog');
@@ -127,11 +132,6 @@ function Login() {
     }
   };
 
-  const handleGoogleSignIn = () => {
-    // TODO: 实现 Google OAuth 登录
-    setSignInError('Google 登录功能开发中...');
-  };
-
   return (
     <div className="relative">
       {/* 返回按钮 */}
@@ -206,7 +206,7 @@ function Login() {
       <AuthUI 
         onSignIn={handleSignIn}
         onSignUp={handleSignUp}
-        onGoogleSignIn={handleGoogleSignIn}
+        onForgotPassword={() => setShowForgotPassword(true)}
         signInContent={{
           image: {
             src: "https://i.ibb.co/XrkdGrrv/original-ccdd6d6195fff2386a31b684b7abdd2e-removebg-preview.png",
@@ -227,6 +227,12 @@ function Login() {
             author: "Blog UI"
           }
         }}
+      />
+
+      {/* 忘记密码对话框 */}
+      <ForgotPasswordDialog 
+        isOpen={showForgotPassword}
+        onClose={() => setShowForgotPassword(false)}
       />
     </div>
   );

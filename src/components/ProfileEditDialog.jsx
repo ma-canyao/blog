@@ -26,12 +26,63 @@ function ProfileEditDialog({ isOpen, onClose, user, onUpdate }) {
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = (e) => {
+  const compressImage = (file, maxSizeMB = 1) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          
+          // 如果图片尺寸太大，按比例缩小
+          const maxDimension = 800;
+          if (width > maxDimension || height > maxDimension) {
+            if (width > height) {
+              height = (height / width) * maxDimension;
+              width = maxDimension;
+            } else {
+              width = (width / height) * maxDimension;
+              height = maxDimension;
+            }
+          }
+          
+          canvas.width = width;
+          canvas.height = height;
+          
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          
+          // 尝试不同的质量级别直到文件大小合适
+          let quality = 0.9;
+          const tryCompress = () => {
+            canvas.toBlob((blob) => {
+              if (blob.size <= maxSizeMB * 1024 * 1024 || quality <= 0.1) {
+                resolve(canvas.toDataURL('image/jpeg', quality));
+              } else {
+                quality -= 0.1;
+                tryCompress();
+              }
+            }, 'image/jpeg', quality);
+          };
+          
+          tryCompress();
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleFileChange = async (e) => {
     const file = e.target.files[0];
     if (file) {
-      // 检查文件大小（限制为 2MB）
-      if (file.size > 2 * 1024 * 1024) {
-        alert('图片大小不能超过 2MB');
+      // 检查文件大小（限制为 5MB，压缩后会更小）
+      if (file.size > 5 * 1024 * 1024) {
+        alert('图片大小不能超过 5MB');
         return;
       }
 
@@ -41,17 +92,18 @@ function ProfileEditDialog({ isOpen, onClose, user, onUpdate }) {
         return;
       }
 
-      // 读取文件并转换为 base64
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64String = reader.result;
-        setPreviewAvatar(base64String);
+      try {
+        // 压缩图片到 1MB 以内
+        const compressedBase64 = await compressImage(file, 1);
+        setPreviewAvatar(compressedBase64);
         setFormData(prev => ({
           ...prev,
-          avatar: base64String
+          avatar: compressedBase64
         }));
-      };
-      reader.readAsDataURL(file);
+      } catch (error) {
+        console.error('图片压缩失败:', error);
+        alert('图片处理失败，请重试');
+      }
     }
   };
 
@@ -71,6 +123,8 @@ function ProfileEditDialog({ isOpen, onClose, user, onUpdate }) {
         onUpdate(updatedUser);
         // 然后更新 localStorage
         localStorage.setItem('user', JSON.stringify(updatedUser));
+        // 触发自定义事件通知其他组件用户状态已改变
+        window.dispatchEvent(new Event('userChange'));
         // 显示成功提示
         alert('个人资料更新成功！');
         // 最后关闭对话框
@@ -133,7 +187,7 @@ function ProfileEditDialog({ isOpen, onClose, user, onUpdate }) {
               className="hidden"
             />
             <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              点击上传头像（最大 2MB）
+              点击上传头像
             </p>
           </div>
 

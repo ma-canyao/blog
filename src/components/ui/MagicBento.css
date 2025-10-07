@@ -48,10 +48,18 @@
 }
 
 .card__header,
-.card__content {
+.card__content,
+.card__custom-content {
   display: flex;
   position: relative;
   color: var(--white);
+}
+
+.card__custom-content {
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
 }
 
 .card__header {

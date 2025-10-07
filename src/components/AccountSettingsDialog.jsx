@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { X, Lock, LogOut, UserMinus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI } from '@/services/api';
+import { toast } from '@/components/Toast';
+import { useConfirm } from '@/components/ConfirmDialog';
 
 function AccountSettingsDialog({ isOpen, onClose }) {
   const navigate = useNavigate();
@@ -12,6 +14,7 @@ function AccountSettingsDialog({ isOpen, onClose }) {
     confirmPassword: ''
   });
   const [loading, setLoading] = useState(false);
+  const { confirm, ConfirmDialog } = useConfirm();
 
   if (!isOpen) return null;
 
@@ -27,7 +30,7 @@ function AccountSettingsDialog({ isOpen, onClose }) {
     e.preventDefault();
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      alert('两次输入的新密码不一致');
+      toast.error('两次输入的新密码不一致');
       return;
     }
 
@@ -39,27 +42,45 @@ function AccountSettingsDialog({ isOpen, onClose }) {
         newPassword: passwordForm.newPassword
       });
 
-      alert('密码修改成功！');
+      toast.success('密码修改成功！');
       setPasswordForm({ oldPassword: '', newPassword: '', confirmPassword: '' });
     } catch (error) {
-      alert(error || '修改密码失败，请稍后重试');
+      toast.error(error || '修改密码失败，请稍后重试');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleLogout = () => {
-    if (confirm('确定要退出登录吗？')) {
+  const handleLogout = async () => {
+    const confirmed = await confirm({
+      title: '退出登录',
+      message: '确定要退出登录吗？退出后需要重新登录才能继续使用。',
+      confirmText: '退出',
+      cancelText: '取消',
+      type: 'warning'
+    });
+
+    if (confirmed) {
       authAPI.logout();
       onClose();
+      toast.success('已安全退出登录');
       navigate('/blog');
     }
   };
 
-  const handleSwitchAccount = () => {
-    if (confirm('确定要切换账号吗？')) {
+  const handleSwitchAccount = async () => {
+    const confirmed = await confirm({
+      title: '切换账号',
+      message: '确定要切换账号吗？当前账号将退出登录。',
+      confirmText: '切换',
+      cancelText: '取消',
+      type: 'info'
+    });
+
+    if (confirmed) {
       authAPI.logout();
       onClose();
+      toast.info('已退出当前账号');
       navigate('/login');
     }
   };
@@ -202,6 +223,9 @@ function AccountSettingsDialog({ isOpen, onClose }) {
           )}
         </div>
       </div>
+      
+      {/* 确认对话框 */}
+      <ConfirmDialog />
     </div>
   );
 }

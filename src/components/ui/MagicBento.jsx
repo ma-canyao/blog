@@ -491,13 +491,21 @@ const MagicBento = ({
                 enableMagnetism={enableMagnetism}
                 onClick={card.onClick}
               >
-                <div className="card__header">
-                  <div className="card__label">{card.label}</div>
-                </div>
-                <div className="card__content">
-                  <h2 className="card__title">{card.title}</h2>
-                  <p className="card__description">{card.description}</p>
-                </div>
+                {card.customContent ? (
+                  <div className="card__custom-content">
+                    {card.customContent}
+                  </div>
+                ) : (
+                  <>
+                    <div className="card__header">
+                      <div className="card__label">{card.label}</div>
+                    </div>
+                    <div className="card__content">
+                      <h2 className="card__title">{card.title}</h2>
+                      <p className="card__description">{card.description}</p>
+                    </div>
+                  </>
+                )}
               </ParticleCard>
             );
           }

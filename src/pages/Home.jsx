@@ -1,22 +1,28 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { HomeIcon, Search, FolderOpen, MessageSquare, Star, User, Sun, Moon, RefreshCw, Settings } from 'lucide-react';
+import { HomeIcon, Search, Link, Music, Images, User, Sun, Moon, RefreshCw, Settings } from 'lucide-react';
 import { Dock, DockIcon, DockItem, DockLabel } from '@/components/ui/dock';
 import { useTheme } from '@/hooks/useTheme';
 import SuggestiveSearch from '@/components/ui/suggestive-search';
 import SplitText from '@/components/ui/SplitText';
 import { AnimatePresence, motion } from 'framer-motion';
-import { quotesAPI, authAPI, blogAPI } from '@/services/api';
+import { quotesAPI, authAPI, blogAPI, friendLinksAPI } from '@/services/api';
 import { gsap } from 'gsap';
+import { useMusicPlayer } from '@/contexts/MusicPlayerContext.tsx';
+import SyncedAudioPlayer from '@/components/SyncedAudioPlayer.tsx';
+import ContactDialog from '@/components/ContactDialog';
 
 function Home() {
   const navigate = useNavigate();
   const [showDock, setShowDock] = useState(true);
   const [lastScrollY, setLastScrollY] = useState(0);
   const [showSearch, setShowSearch] = useState(false);
+  const [showMusicPlayer, setShowMusicPlayer] = useState(false);
+  const [showContactDialog, setShowContactDialog] = useState(false);
   const { darkMode, toggleTheme } = useTheme();
   const themeButtonRef = useRef(null);
+  
   
   // 语录状态
   const [quote, setQuote] = useState({ content: '加载中...', author: '' });
@@ -25,6 +31,10 @@ function Home() {
   // 博客文章状态
   const [blogPosts, setBlogPosts] = useState([]);
   const [postsLoading, setPostsLoading] = useState(true);
+  
+  // 搜索状态
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [filteredPosts, setFilteredPosts] = useState([]);
 
   // 站点信息状态
   const SITE_START_DATE = '2025-10-05';
@@ -125,6 +135,24 @@ function Home() {
     loadPosts();
   }, []);
 
+  // 监听用户状态变化
+  useEffect(() => {
+    const handleUserChange = () => {
+      const user = authAPI.getCurrentUser();
+      setCurrentUser(user);
+      console.log('用户状态已更新:', user);
+    };
+
+    // 监听自定义 userChange 事件和 storage 事件
+    window.addEventListener('userChange', handleUserChange);
+    window.addEventListener('storage', handleUserChange);
+
+    return () => {
+      window.removeEventListener('userChange', handleUserChange);
+      window.removeEventListener('storage', handleUserChange);
+    };
+  }, []);
+
   // 运行天数自动更新
   useEffect(() => {
     // 立即更新一次
@@ -143,14 +171,94 @@ function Home() {
     try {
       setPostsLoading(true);
       const response = await blogAPI.getAll({ page: 1, limit: 100 });
-      setBlogPosts(response.data.data.posts || []);
+      const posts = response.data.data.posts || [];
+      setBlogPosts(posts);
+      setFilteredPosts(posts); // 初始化时显示所有文章
     } catch (error) {
       console.error('加载文章失败:', error);
       setBlogPosts([]);
+      setFilteredPosts([]);
     } finally {
       setPostsLoading(false);
     }
   };
+
+  // 搜索过滤函数
+  const handleSearch = (keyword) => {
+    setSearchKeyword(keyword);
+    
+    if (!keyword.trim()) {
+      // 如果搜索关键词为空，显示所有文章
+      setFilteredPosts(blogPosts);
+      return;
+    }
+    
+    const lowerKeyword = keyword.toLowerCase().trim();
+    
+    const filtered = blogPosts.filter(post => {
+      // 搜索标题
+      const titleMatch = post.title?.toLowerCase().includes(lowerKeyword);
+      
+      // 搜索标签/分类
+      const categoryMatch = post.category?.toLowerCase().includes(lowerKeyword);
+      
+      // 搜索时间（支持多种格式：2025、2025-10、2025-10-06、10月、十月）
+      let dateMatch = false;
+      if (post.created_at) {
+        const dateStr = new Date(post.created_at).toLocaleDateString('zh-CN');
+        const yearStr = new Date(post.created_at).getFullYear().toString();
+        const monthStr = (new Date(post.created_at).getMonth() + 1).toString();
+        
+        dateMatch = dateStr.includes(lowerKeyword) || 
+                   yearStr.includes(lowerKeyword) ||
+                   (lowerKeyword.includes('月') && dateStr.includes(lowerKeyword.replace('月', ''))) ||
+                   monthStr.includes(lowerKeyword);
+      }
+      
+      // 搜索摘要
+      const excerptMatch = post.excerpt?.toLowerCase().includes(lowerKeyword);
+      
+      return titleMatch || categoryMatch || dateMatch || excerptMatch;
+    });
+    
+    setFilteredPosts(filtered);
+  };
+
+  // 确认搜索（关闭搜索框）
+  const handleSearchConfirm = () => {
+    if (searchKeyword.trim()) {
+      setShowSearch(false);
+    }
+  };
+
+  // 处理友情链接点击
+  const handleFriendLinksClick = async () => {
+    try {
+      console.log('🔍 [Home页面] 开始检查友情链接...');
+      const response = await friendLinksAPI.check();
+      console.log('📊 [Home页面] API响应:', response.data);
+      
+      if (response.data.data.hasLinks) {
+        console.log('🚀 [Home页面] 检测到友情链接，准备跳转');
+        navigate('/friend-links');
+      } else {
+        console.log('📭 [Home页面] 没有友情链接，显示联系对话框');
+        setShowContactDialog(true);
+      }
+    } catch (error) {
+      console.error('❌ [Home页面] 检查友情链接失败:', error);
+      setShowContactDialog(true);
+    }
+  };
+  
+  // 当博客文章列表更新时，重新应用搜索过滤
+  useEffect(() => {
+    if (searchKeyword) {
+      handleSearch(searchKeyword);
+    } else {
+      setFilteredPosts(blogPosts);
+    }
+  }, [blogPosts]);
 
   // 获取随机语录
   const fetchRandomQuote = async () => {
@@ -206,7 +314,7 @@ function Home() {
     {
       title: '主页',
       icon: <HomeIcon className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
-      onClick: () => navigate('/'),
+      onClick: () => navigate('/blog'),
     },
     {
       title: '搜索',
@@ -214,38 +322,25 @@ function Home() {
       onClick: () => setShowSearch(!showSearch),
     },
     {
-      title: '分类',
-      icon: <FolderOpen className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
-      onClick: () => {},
-    },
-    {
-      title: '消息',
-      icon: <MessageSquare className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      title: '友情链接',
+      icon: <Link className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
       onClick: () => {
-        // 检查是否登录
-        const token = localStorage.getItem('token');
-        if (!token) {
-          //alert('请先登录');
-          navigate('/login');
-        } else {
-          // TODO: 显示消息页面
-          //alert('消息功能开发中...');
-        }
+        console.log('🖱️ [Home页面] 友情链接按钮被点击！');
+        handleFriendLinksClick();
       },
     },
     {
-      title: '收藏',
-      icon: <Star className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      title: '音乐',
+      icon: <Music className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
       onClick: () => {
-        // 检查是否登录
-        const token = localStorage.getItem('token');
-        if (!token) {
-          //alert('请先登录');
-          navigate('/login');
-        } else {
-          // TODO: 显示收藏页面
-          //alert('收藏功能开发中...');
-        }
+        setShowMusicPlayer(!showMusicPlayer);
+      },
+    },
+    {
+      title: '相册',
+      icon: <Images className='h-full w-full text-neutral-600 dark:text-neutral-300' />,
+      onClick: () => {
+        navigate('/album');
       },
     },
     {
@@ -266,7 +361,7 @@ function Home() {
     ...(currentUser?.role === 'admin' ? [{
       title: '管理',
       icon: <Settings className='h-full w-full text-orange-600 dark:text-orange-400' />,
-      onClick: () => navigate('/blog/admin/posts'),
+      onClick: () => navigate('/admin'),
     }] : []),
     {
       title: darkMode ? '日间模式' : '夜间模式',
@@ -361,22 +456,38 @@ function Home() {
                 transition={{ duration: 0.3 }}
                 className="fixed top-[150px] z-[60]"
                 style={{ 
-                  left: 'calc(50% - 275px - 15px)',
+                  left: 'calc(50% - 275px - 15px + 25px)',
                   width: '550px', 
                   maxWidth: '90vw' 
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleSearchConfirm();
+                  }
+                }}
               >
-                <SuggestiveSearch
-                  suggestions={[
-                    "搜索你喜欢的文章...",
-                    "搜索技术博客...",
-                    "搜索设计相关...",
-                    "搜索生活感悟...",
-                  ]}
-                  effect="typewriter"
-                  className="bg-white dark:bg-gray-800 shadow-xl border-gray-300 dark:border-gray-600 w-full"
-                  onChange={(val) => console.log('搜索:', val)}
-                />
+                <div className="relative">
+                  <SuggestiveSearch
+                    suggestions={[
+                      "搜索文章标题...",
+                      "搜索技术标签...",
+                      "搜索时间 如：2025-10...",
+                      "搜索分类...",
+                    ]}
+                    effect="typewriter"
+                    className="bg-white dark:bg-gray-800 shadow-xl border-gray-300 dark:border-gray-600 w-full"
+                    onChange={handleSearch}
+                    showLeading={false}
+                  />
+                  {/* 搜索按钮 - 放在输入框末尾 */}
+                  <button
+                    onClick={handleSearchConfirm}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors z-10"
+                    title="确认搜索（Enter）"
+                  >
+                    <Search className="w-4 h-4 text-gray-600 dark:text-gray-400" />
+                  </button>
+                </div>
               </motion.div>
             </>
           )}
@@ -407,10 +518,10 @@ function Home() {
                 />
               </div>
               <p className="text-gray-600 dark:text-gray-300 text-center">
-                全栈开发者 · 设计爱好者
+                爬虫开发者 · 全栈爱好者
               </p>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-3 text-center">
-                热爱技术，喜欢探索新事物，记录成长的点点滴滴。
+                --请用心听，不要说话--
               </p>
             </motion.div>
 
@@ -487,6 +598,39 @@ function Home() {
 
           {/* 主内容区 - 移到右边 */}
           <div className="flex-1">
+            {/* 搜索结果提示 */}
+            {searchKeyword && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mb-6 bg-gradient-to-r from-orange-50 to-orange-100 dark:from-orange-900/20 dark:to-orange-800/20 rounded-xl shadow-sm p-4 border border-orange-200 dark:border-orange-800"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Search className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                    <div>
+                      <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                        搜索 "{searchKeyword}"
+                      </p>
+                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                        找到 {filteredPosts.length} 篇相关文章
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setSearchKeyword('');
+                      setFilteredPosts(blogPosts);
+                      setShowSearch(false);
+                    }}
+                    className="text-sm text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium transition-colors"
+                  >
+                    清除搜索
+                  </button>
+                </div>
+              </motion.div>
+            )}
+
             {/* 文章列表 */}
             <div className="space-y-6">
               {postsLoading ? (
@@ -507,8 +651,33 @@ function Home() {
                     {currentUser?.role === 'admin' ? '点击导航栏的"管理"按钮开始创作吧！' : '敬请期待更多精彩内容...'}
                   </p>
                 </div>
+              ) : filteredPosts.length === 0 ? (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-12 text-center"
+                >
+                  <div className="text-gray-400 dark:text-gray-500 mb-4">
+                    <Search className="w-16 h-16 mx-auto" />
+                  </div>
+                  <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
+                    未找到相关文章
+                  </h3>
+                  <p className="text-gray-500 dark:text-gray-400 mb-4">
+                    没有找到与 "{searchKeyword}" 相关的文章
+                  </p>
+                  <button
+                    onClick={() => {
+                      setSearchKeyword('');
+                      setFilteredPosts(blogPosts);
+                    }}
+                    className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg transition-colors"
+                  >
+                    清除搜索
+                  </button>
+                </motion.div>
               ) : (
-                blogPosts.map((post, index) => (
+                filteredPosts.map((post, index) => (
                 <motion.article
                   key={post.id}
                   onClick={() => window.open(`/blog/${encodeURIComponent(post.title)}`, '_blank')}
@@ -559,6 +728,11 @@ function Home() {
         </div>
       </div>
 
+      {/* 音乐播放器 - 固定在右下角 */}
+      {showMusicPlayer && (
+        <SyncedAudioPlayer onClose={() => setShowMusicPlayer(false)} position="bottom-right" />
+      )}
+
       {/* 页脚 */}
       <motion.footer 
         className="bg-gray-900 dark:bg-gray-950 text-gray-400 dark:text-gray-500 py-12 mt-20 transition-colors"
@@ -573,6 +747,12 @@ function Home() {
           </div>
         </div>
       </motion.footer>
+
+      {/* 联系作者弹框 */}
+      <ContactDialog 
+        isOpen={showContactDialog} 
+        onClose={() => setShowContactDialog(false)} 
+      />
     </div>
   );
 }

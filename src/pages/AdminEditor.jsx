@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Save, Eye, EyeOff } from 'lucide-react';
-import { blogAPI, authAPI } from '@/services/api';
+import { ArrowLeft, Save, Eye, EyeOff, Image as ImageIcon, Upload } from 'lucide-react';
+import { blogAPI, authAPI, uploadAPI } from '@/services/api';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { atomDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
@@ -12,6 +12,9 @@ function AdminEditor() {
   const { id } = useParams(); // 如果有 id 表示编辑，否则是新建
   const [loading, setLoading] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const contentTextareaRef = useRef(null);
+  const fileInputRef = useRef(null);
   const [formData, setFormData] = useState({
     title: '',
     content: '',
@@ -101,6 +104,62 @@ function AdminEditor() {
       alert(error || '保存失败，请稍后重试');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // 处理图片上传
+  const handleImageUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // 验证文件类型
+    if (!file.type.startsWith('image/')) {
+      alert('请选择图片文件');
+      return;
+    }
+
+    // 验证文件大小（10MB）
+    if (file.size > 10 * 1024 * 1024) {
+      alert('图片大小不能超过 10MB');
+      return;
+    }
+
+    setUploading(true);
+
+    try {
+      const response = await uploadAPI.single(file);
+      const imageUrl = `http://localhost:5000${response.data.data.url}`;
+      
+      // 插入 Markdown 格式的图片到内容中
+      const textarea = contentTextareaRef.current;
+      if (textarea) {
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const text = formData.content;
+        const before = text.substring(0, start);
+        const after = text.substring(end);
+        const imageMarkdown = `\n![图片描述](${imageUrl})\n`;
+        
+        const newContent = before + imageMarkdown + after;
+        setFormData(prev => ({ ...prev, content: newContent }));
+        
+        // 设置光标位置到插入的图片之后
+        setTimeout(() => {
+          textarea.focus();
+          const newPosition = start + imageMarkdown.length;
+          textarea.setSelectionRange(newPosition, newPosition);
+        }, 0);
+      }
+      
+      alert('图片上传成功！已插入到内容中');
+    } catch (error) {
+      console.error('图片上传失败:', error);
+      alert('图片上传失败，请重试');
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
@@ -229,6 +288,7 @@ function AdminEditor() {
                 文章内容（支持 Markdown）
               </label>
               <textarea
+                ref={contentTextareaRef}
                 name="content"
                 value={formData.content}
                 onChange={handleChange}
@@ -237,8 +297,40 @@ function AdminEditor() {
                 className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 font-mono text-sm"
                 required
               />
+              <div className="mt-3 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {uploading ? (
+                      <>
+                        <Upload className="w-4 h-4 animate-spin" />
+                        <span>上传中...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ImageIcon className="w-4 h-4" />
+                        <span>插入图片</span>
+                      </>
+                    )}
+                  </button>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    点击上传图片并自动插入到内容中
+                  </p>
+                </div>
+              </div>
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                提示：支持 Markdown 语法，如 **粗体**、*斜体*、`代码`、[链接](url)、## 标题 等
+                提示：支持 Markdown 语法，如 **粗体**、*斜体*、`代码`、[链接](url)、## 标题 等。图片将以 ![描述](url) 格式插入。
               </p>
             </div>
           </form>
